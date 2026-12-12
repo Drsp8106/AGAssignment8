@@ -31,14 +31,24 @@ def bfs(graph, start, target):
         graph = {0: [1, 2], 1: [0, 3], 2: [0], 3: [1]}
         bfs(graph, 0, 3) returns [0, 1, 3]
     """
-    # TODO: Implement BFS
-    # Hints:
-    # - Use a queue (deque) to track nodes to visit
-    # - Track visited nodes to avoid cycles
-    # - Track parent pointers to reconstruct path
-    # - Return path from start to target as a list
-    
-    pass
+    if start not in graph or target not in graph:
+        return []
+    queue = deque([start])
+    parent = {start: None}
+    while queue:
+        user = queue.popleft()
+        if user == target:
+            path = []
+            while user is not None:
+                path.append(user)
+                user = parent[user]
+            path.reverse()
+            return path
+        for friend in graph[user]:
+            if friend not in parent:
+                parent[friend] = user
+                queue.append(friend)
+    return []
 
 
 # ============================================================================
@@ -60,13 +70,17 @@ def dfs(graph, start):
         graph = {0: [1, 2], 1: [0, 3], 2: [0], 3: [1], 4: [5], 5: [4]}
         dfs(graph, 0) returns {0, 1, 2, 3}
     """
-    # TODO: Implement DFS
-    # Hints:
-    # - Use recursion or a stack to explore deeply
-    # - Track visited nodes to avoid infinite loops
-    # - Return a set of all reachable user IDs
-    
-    pass
+    if start not in graph:
+        return set()
+    visited = {start}
+    stack = [start]
+    while stack:
+        user = stack.pop()
+        for friend in graph[user]:
+            if friend not in visited:
+                visited.add(friend)
+                stack.append(friend)
+    return visited
 
 
 # ============================================================================
@@ -159,9 +173,9 @@ def benchmark_bfs(graph, num_users, num_trials=10):
         start = random.randint(0, num_users - 1)
         target = random.randint(0, num_users - 1)
         
-        start_time = time.time()
+        start_time = time.perf_counter()
         bfs(graph, start, target)
-        total_time += time.time() - start_time
+        total_time += time.perf_counter() - start_time
     
     return total_time / num_trials
 
@@ -172,11 +186,22 @@ def benchmark_dfs(graph, num_users, num_trials=10):
     for _ in range(num_trials):
         start = random.randint(0, num_users - 1)
         
-        start_time = time.time()
+        start_time = time.perf_counter()
         dfs(graph, start)
-        total_time += time.time() - start_time
+        total_time += time.perf_counter() - start_time
     
     return total_time / num_trials
+
+def average_peak(function, cases):
+    import tracemalloc
+    peaks = []
+    for args in cases:
+        tracemalloc.start()
+        function(*args)
+        peaks.append(tracemalloc.get_traced_memory()[1])
+        tracemalloc.stop()
+    return sum(peaks) / len(peaks) / 1024
+
 
 def run_benchmarks():
     """Compare BFS and DFS performance across different network sizes."""
@@ -185,6 +210,7 @@ def run_benchmarks():
     print("="*70)
     print("\nRunning 10 trials per algorithm on each network size...")
     
+    random.seed(2026)
     sizes = [100, 500, 1000]
     
     print(f"\n{'Size':<8} {'Algorithm':<12} {'Avg Time (ms)':<15} {'Operations'}")
@@ -202,8 +228,12 @@ def run_benchmarks():
         dfs_time = benchmark_dfs(graph, num_users)
         dfs_ops = f"~{num_users + sum(len(friends) for friends in graph.values())}"
         print(f"{size:<8} {'DFS':<12} {dfs_time*1000:<15.3f} {dfs_ops}")
+        pairs = [random.sample(range(num_users), 2) for _ in range(10)]
+        b = average_peak(bfs, [(graph, a, z) for a, z in pairs])
+        d = average_peak(dfs, [(graph, a) for a, z in pairs])
+        print(f"Mean peak allocations (separate trials): BFS {b:.1f} KiB, DFS {d:.1f} KiB")
         print()
-    
+
     print("="*70)
     print("Note: Both algorithms have O(V + E) time complexity.")
     print("Performance differences come from implementation details and graph structure.")
